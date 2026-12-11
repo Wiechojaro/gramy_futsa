@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Zegar futsalowy – 2 połowy</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;background:transparent;font-family:Arial,Helvetica,sans-serif;color:#fff}
+body{display:flex;align-items:flex-start;justify-content:flex-end;padding:10px}
+.wrap{display:flex;flex-direction:column;align-items:flex-end;gap:7px;max-width:100%}
+.clock{display:flex;align-items:center;gap:10px;padding:8px 13px;border-radius:8px;background:rgba(8,12,18,.94);border:1px solid rgba(255,255,255,.3);box-shadow:0 2px 12px #0005}
+.period{font-size:14px;font-weight:800;letter-spacing:.5px;color:#ffd84d;white-space:nowrap}
+.time{font-variant-numeric:tabular-nums;font-size:38px;font-weight:900;line-height:1;min-width:126px;text-align:center}
+.state{font-size:10px;font-weight:800;letter-spacing:1px;color:#b8c2ce;min-width:35px}
+.running .state{color:#65e69a}.finished .time{color:#ff6969}
+.controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:8px;background:rgba(8,12,18,.96);border:1px solid #657080;border-radius:9px;max-width:360px}
+button{font-size:13px;font-weight:900;padding:11px 13px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation;min-height:42px}
+button:active{transform:scale(.97)}#start{background:#27b36a;color:#06170d}#stop{background:#f0bd38;color:#211800}#reset{background:#e45c5c;color:#fff}#half{background:#3678d4;color:#fff}#sound{background:#303c4c;color:#fff}
+.note{width:100%;text-align:right;color:#cbd3dd;font-size:10px;padding:1px 3px}
+@media(max-width:420px){.time{font-size:32px;min-width:105px}.period{font-size:12px}.clock{gap:7px;padding:7px 9px}button{font-size:12px;padding:10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="clock" id="clock">
+    <span class="period" id="period">1. POŁOWA</span>
+    <span class="time" id="time">20:00</span>
+    <span class="state" id="state">STOP</span>
+  </div>
+  <div class="controls" id="controls">
+    <button id="start" type="button">START</button>
+    <button id="stop" type="button">STOP</button>
+    <button id="reset" type="button">RESET POŁOWY</button>
+    <button id="half" type="button">2. POŁOWA</button>
+    <button id="sound" type="button">DŹWIĘK: WŁ.</button>
+    <div class="note">Sterowanie dotykowe · każda połowa: 20:00</div>
+  </div>
+</div>
+<script>
+(()=>{
+ 'use strict';
+ const HALF_SECONDS=20*60;
+ let half=1,remaining=HALF_SECONDS,running=false,endAt=0,soundOn=true,audio=null,timer=null;
+ const $=id=>document.getElementById(id);
+ const fmt=n=>String(n).padStart(2,'0');
+ function render(){
+   const shown=Math.max(0,Math.ceil(remaining));
+   $('period').textContent=half+'. POŁOWA';
+   $('time').textContent=fmt(Math.floor(shown/60))+':'+fmt(shown%60);
+   $('state').textContent=shown===0?'KONIEC':running?'START':'STOP';
+   $('clock').classList.toggle('running',running);
+   $('clock').classList.toggle('finished',shown===0);
+   $('half').textContent=half===1?'2. POŁOWA':'1. POŁOWA';
+   $('sound').textContent='DŹWIĘK: '+(soundOn?'WŁ.':'WYŁ.');
+   document.title='Futsal – '+half+'. połowa '+$('time').textContent;
+ }
+ function beep(){
+   if(!soundOn)return;
+   try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;audio=audio||new C();if(audio.state==='suspended')audio.resume();const now=audio.currentTime;
+     [0,.28,.56].forEach(offset=>{const osc=audio.createOscillator(),gain=audio.createGain();osc.type='sine';osc.frequency.value=880;gain.gain.setValueAtTime(.0001,now+offset);gain.gain.exponentialRampToValueAtTime(.22,now+offset+.02);gain.gain.exponentialRampToValueAtTime(.0001,now+offset+.18);osc.connect(gain);gain.connect(audio.destination);osc.start(now+offset);osc.stop(now+offset+.2);});
+   }catch(e){}
+ }
+ function stopClock(){if(running){remaining=Math.max(0,(endAt-Date.now())/1000);}running=false;endAt=0;if(timer){clearInterval(timer);timer=null;}render();}
+ function tick(){if(!running)return;remaining=Math.max(0,(endAt-Date.now())/1000);if(remaining<=0){remaining=0;running=false;endAt=0;if(timer){clearInterval(timer);timer=null;}render();beep();return;}render();}
+ $('start').addEventListener('click',()=>{if(running||remaining<=0)return;if(audio&&audio.state==='suspended')audio.resume();running=true;endAt=Date.now()+remaining*1000;if(timer)clearInterval(timer);timer=setInterval(tick,100);render();});
+ $('stop').addEventListener('click',stopClock);
+ $('reset').addEventListener('click',()=>{stopClock();remaining=HALF_SECONDS;render();});
+ $('half').addEventListener('click',()=>{stopClock();half=half===1?2:1;remaining=HALF_SECONDS;render();});
+ $('sound').addEventListener('click',()=>{soundOn=!soundOn;render();if(soundOn)beep();});
+ render();
+})();
+</script>
+</body>
+</html>
